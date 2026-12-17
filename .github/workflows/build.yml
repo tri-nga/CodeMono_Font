@@ -6,16 +6,21 @@ on:
     - cron: '0 13 * * 3'  # Mercoledì alle 13:00 UTC
   workflow_dispatch:      # Permette l'avvio manuale
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   check-and-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: write
-    
+
     steps:
       # 1. Checkout del repository
       - name: Checkout your repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       # 2. Recupera ultima release ufficiale di Iosevka
       - name: Get latest Iosevka version
@@ -26,6 +31,7 @@ jobs:
           RESPONSE=$(curl --fail --silent --show-error --location \
             --retry 3 \
             --retry-delay 2 \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
             -H "Accept: application/vnd.github+json" \
             -H "User-Agent: CodeMono-Build" \
             https://api.github.com/repos/be5invis/Iosevka/releases/latest)
@@ -43,66 +49,69 @@ jobs:
         id: check_release
         run: |
           HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
             https://api.github.com/repos/${{ github.repository }}/releases/tags/${{ steps.iosevka.outputs.tag }})
-          
+
           if [ "$HTTP_STATUS" == "200" ]; then
-            echo "exists=true" >> $GITHUB_OUTPUT
+            echo "exists=true" >> "$GITHUB_OUTPUT"
             echo "Versione già buildata. Skip."
+          elif [ "$HTTP_STATUS" == "404" ]; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Nuova versione da compilare."
           else
-            echo "exists=false" >> $GITHUB_OUTPUT
+            echo "Errore GitHub API: HTTP $HTTP_STATUS"
+            exit 1
           fi
 
-      # 4. Setup Node.js
-      - name: Setup Node.js
-        if: steps.check_release.outputs.exists == 'false'
-        uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-
-      # 5. Cache node_modules
-      - name: Cache Node Modules
-        if: steps.check_release.outputs.exists == 'false'
-        uses: actions/cache@v5
-        with:
-          path: iosevka-source/node_modules
-          key: ${{ runner.os }}-iosevka-${{ steps.iosevka.outputs.tag }}
-          restore-keys: |
-            ${{ runner.os }}-iosevka-
-
-      # 6. Pulizia eventuale clone precedente
-      - name: Remove old source if exists
-        if: steps.check_release.outputs.exists == 'false'
-        run: |
-          if [ -d "iosevka-source" ]; then rm -rf iosevka-source; fi
-
-      # 7. Clone shallow del repo Iosevka
+      # 4. Clone shallow del repo Iosevka (prima di setup-node per avere package-lock.json)
       - name: Clone Iosevka
         if: steps.check_release.outputs.exists == 'false'
         run: |
+          rm -rf iosevka-source
           git clone --depth 1 --branch ${{ steps.iosevka.outputs.tag }} https://github.com/be5invis/Iosevka.git iosevka-source
 
-      # 8. Build font TTF Unhinted
+      # 5. Setup Node.js con cache npm integrata
+      - name: Setup Node.js
+        if: steps.check_release.outputs.exists == 'false'
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: 'npm'
+          cache-dependency-path: iosevka-source/package-lock.json
+
+      # 6. Build font TTF Unhinted
       - name: Build Custom Unhinted Fonts
         if: steps.check_release.outputs.exists == 'false'
         run: |
           cp private-build-plans.toml iosevka-source/
           cd iosevka-source
 
-          npm install
+          npm ci
 
           # Build esclusiva varianti unhinted
           npm run build -- \
             ttf-unhinted::CodeMono \
-            ttf-unhinted::CodeMonoTerm
-          
-          # Packaging
+            ttf-unhinted::CodeMonoTerm \
+            ttf-unhinted::CodeMonoExtended \
+            ttf-unhinted::CodeMonoTermExtended
+
+          # Verifica che ogni build abbia prodotto almeno un file TTF
+          for plan in CodeMono CodeMonoTerm CodeMonoExtended CodeMonoTermExtended; do
+            TTF_DIR="dist/$plan/TTF-Unhinted"
+            if [ ! -d "$TTF_DIR" ] || ! find "$TTF_DIR" -maxdepth 1 -name '*.ttf' | grep -q .; then
+              echo "Errore: nessun file TTF trovato in $TTF_DIR"
+              exit 1
+            fi
+          done
+
+          # Packaging in 4 archivi separati
           cd dist
+          for plan in CodeMono CodeMonoTerm CodeMonoExtended CodeMonoTermExtended; do
+            zip -r "../../${plan}-${{ steps.iosevka.outputs.tag }}-unhinted.zip" "$plan"
+          done
 
-          zip -r ../../CodeMono-${{ steps.iosevka.outputs.tag }}-unhinted.zip CodeMono
-          zip -r ../../CodeMonoTerm-${{ steps.iosevka.outputs.tag }}-unhinted.zip CodeMonoTerm
-
-      # 9. Creazione Release GitHub
+      # 7. Creazione Release GitHub
       - name: Create Release
         if: steps.check_release.outputs.exists == 'false'
         uses: softprops/action-gh-release@v3
@@ -115,8 +124,12 @@ jobs:
             Varianti incluse:
             - CodeMono (Unhinted)
             - CodeMono Term (Unhinted)
+            - CodeMono Extended (Unhinted)
+            - CodeMono Term Extended (Unhinted)
           files: |
             CodeMono-${{ steps.iosevka.outputs.tag }}-unhinted.zip
             CodeMonoTerm-${{ steps.iosevka.outputs.tag }}-unhinted.zip
+            CodeMonoExtended-${{ steps.iosevka.outputs.tag }}-unhinted.zip
+            CodeMonoTermExtended-${{ steps.iosevka.outputs.tag }}-unhinted.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
