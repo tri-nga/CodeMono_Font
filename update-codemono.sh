@@ -10,19 +10,18 @@ set -euo pipefail
 REPO="tri-nga/CodeMono_Font"
 FONT_DIR="$HOME/Library/Fonts"
 
-# File dei font da installare
-CODEMONO_FONTS=(
-    "CodeMono-Regular.ttf"
-    "CodeMono-Bold.ttf"
-    "CodeMono-Italic.ttf"
-    "CodeMono-BoldItalic.ttf"
+PLANS=(
+    "CodeMono"
+    "CodeMonoTerm"
+    "CodeMonoExtended"
+    "CodeMonoTermExtended"
 )
 
-CODEMONO_TERM_FONTS=(
-    "CodeMonoTerm-Regular.ttf"
-    "CodeMonoTerm-Bold.ttf"
-    "CodeMonoTerm-Italic.ttf"
-    "CodeMonoTerm-BoldItalic.ttf"
+STYLES=(
+    "Regular"
+    "Bold"
+    "Italic"
+    "BoldItalic"
 )
 
 # ------------------------------------------------------------
@@ -92,92 +91,46 @@ print(data["tag_name"])
 echo "Ultima versione disponibile: $VERSION"
 
 # ------------------------------------------------------------
-# Trova gli asset
+# Trova gli asset, scarica, estrae e verifica
 # ------------------------------------------------------------
 
-CODEMONO_URL="$(python3 -c '
+for plan in "${PLANS[@]}"; do
+    ASSET_URL="$(python3 -c '
 import json
 import sys
 
+plan = sys.argv[2]
 with open(sys.argv[1]) as f:
     data = json.load(f)
 
 for asset in data["assets"]:
-    if asset["name"].startswith("CodeMono-") and asset["name"].endswith("-unhinted.zip"):
+    name = asset["name"]
+    if name.startswith(f"{plan}-") and name.endswith("-unhinted.zip"):
         print(asset["browser_download_url"])
         break
-' "$RELEASE_JSON")"
+' "$RELEASE_JSON" "$plan")"
 
-CODEMONO_TERM_URL="$(python3 -c '
-import json
-import sys
-
-with open(sys.argv[1]) as f:
-    data = json.load(f)
-
-for asset in data["assets"]:
-    if asset["name"].startswith("CodeMonoTerm-") and asset["name"].endswith("-unhinted.zip"):
-        print(asset["browser_download_url"])
-        break
-' "$RELEASE_JSON")"
-
-if [[ -z "$CODEMONO_URL" ]]; then
-    error_exit "ZIP di CodeMono non trovato nella release $VERSION."
-fi
-
-if [[ -z "$CODEMONO_TERM_URL" ]]; then
-    error_exit "ZIP di CodeMonoTerm non trovato nella release $VERSION."
-fi
-
-# ------------------------------------------------------------
-# Download
-# ------------------------------------------------------------
-
-CODEMONO_ZIP="$TMP_DIR/CodeMono.zip"
-CODEMONO_TERM_ZIP="$TMP_DIR/CodeMonoTerm.zip"
-
-echo "Scarico CodeMono..."
-curl -fL "$CODEMONO_URL" -o "$CODEMONO_ZIP"
-
-echo "Scarico CodeMonoTerm..."
-curl -fL "$CODEMONO_TERM_URL" -o "$CODEMONO_TERM_ZIP"
-
-# ------------------------------------------------------------
-# Estrazione
-# ------------------------------------------------------------
-
-CODEMONO_DIR="$TMP_DIR/CodeMono"
-CODEMONO_TERM_DIR="$TMP_DIR/CodeMonoTerm"
-
-mkdir -p "$CODEMONO_DIR"
-mkdir -p "$CODEMONO_TERM_DIR"
-
-echo "Verifico gli archivi..."
-
-unzip -t "$CODEMONO_ZIP" >/dev/null
-unzip -t "$CODEMONO_TERM_ZIP" >/dev/null
-
-echo "Estraggo CodeMono..."
-unzip -q "$CODEMONO_ZIP" -d "$CODEMONO_DIR"
-
-echo "Estraggo CodeMonoTerm..."
-unzip -q "$CODEMONO_TERM_ZIP" -d "$CODEMONO_TERM_DIR"
-
-# ------------------------------------------------------------
-# Verifica che tutti i font esistano PRIMA di cancellare
-# quelli vecchi
-# ------------------------------------------------------------
-
-for font in "${CODEMONO_FONTS[@]}"; do
-    if [[ ! -f "$CODEMONO_DIR/CodeMono/TTF-Unhinted/$font" ]]; then
-        error_exit "font mancante nell'archivio CodeMono: $font"
+    if [[ -z "$ASSET_URL" ]]; then
+        error_exit "ZIP di $plan non trovato nella release $VERSION."
     fi
-done
 
-for font in "${CODEMONO_TERM_FONTS[@]}"; do
-    if [[ ! -f "$CODEMONO_TERM_DIR/CodeMonoTerm/TTF-Unhinted/$font" ]]; then
-        error_exit "font mancante nell'archivio CodeMonoTerm: $font"
-    fi
+    ZIP_PATH="$TMP_DIR/${plan}.zip"
+    EXTRACT_DIR="$TMP_DIR/${plan}"
+
+    echo "Scarico $plan..."
+    curl -fL "$ASSET_URL" -o "$ZIP_PATH"
+
+    echo "Verifico ed estraggo $plan..."
+    unzip -t "$ZIP_PATH" >/dev/null
+    mkdir -p "$EXTRACT_DIR"
+    unzip -q "$ZIP_PATH" -d "$EXTRACT_DIR"
+
+    for style in "${STYLES[@]}"; do
+        FONT_FILE="${plan}-${style}.ttf"
+        if [[ ! -f "$EXTRACT_DIR/$plan/TTF-Unhinted/$FONT_FILE" ]]; then
+            error_exit "font mancante nell'archivio $plan: $FONT_FILE"
+        fi
+    done
 done
 
 # ------------------------------------------------------------
@@ -187,37 +140,24 @@ done
 mkdir -p "$FONT_DIR"
 
 # ------------------------------------------------------------
-# Rimuove vecchie versioni
+# Rimuove vecchie versioni e installa nuovi font
 # ------------------------------------------------------------
 
 echo "Rimuovo vecchie versioni..."
-
-for font in "${CODEMONO_FONTS[@]}"; do
-    rm -f "$FONT_DIR/$font"
+for plan in "${PLANS[@]}"; do
+    for style in "${STYLES[@]}"; do
+        rm -f "$FONT_DIR/${plan}-${style}.ttf"
+    done
 done
 
-for font in "${CODEMONO_TERM_FONTS[@]}"; do
-    rm -f "$FONT_DIR/$font"
-done
-
-# ------------------------------------------------------------
-# Installa nuovi font
-# ------------------------------------------------------------
-
-echo "Installo CodeMono..."
-
-for font in "${CODEMONO_FONTS[@]}"; do
-    cp \
-        "$CODEMONO_DIR/CodeMono/TTF-Unhinted/$font" \
-        "$FONT_DIR/$font"
-done
-
-echo "Installo CodeMonoTerm..."
-
-for font in "${CODEMONO_TERM_FONTS[@]}"; do
-    cp \
-        "$CODEMONO_TERM_DIR/CodeMonoTerm/TTF-Unhinted/$font" \
-        "$FONT_DIR/$font"
+for plan in "${PLANS[@]}"; do
+    echo "Installo $plan..."
+    for style in "${STYLES[@]}"; do
+        FONT_FILE="${plan}-${style}.ttf"
+        cp \
+            "$TMP_DIR/$plan/$plan/TTF-Unhinted/$FONT_FILE" \
+            "$FONT_DIR/$FONT_FILE"
+    done
 done
 
 # ------------------------------------------------------------
