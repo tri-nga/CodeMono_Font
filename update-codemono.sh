@@ -17,12 +17,34 @@ PLANS=(
     "CodeMonoTermExtended"
 )
 
-STYLES=(
+NORMAL_STYLES=(
     "Regular"
     "Bold"
     "Italic"
     "BoldItalic"
 )
+
+EXTENDED_STYLES=(
+    "Extended"
+    "ExtendedBold"
+    "ExtendedItalic"
+    "ExtendedBoldItalic"
+)
+
+# Restituisce la lista dei file TTF attesi per il piano indicato
+plan_font_files() {
+    local plan="$1"
+    local style
+    if [[ "$plan" == *Extended ]]; then
+        for style in "${EXTENDED_STYLES[@]}"; do
+            printf '%s\n' "${plan}-${style}.ttf"
+        done
+    else
+        for style in "${NORMAL_STYLES[@]}"; do
+            printf '%s\n' "${plan}-${style}.ttf"
+        done
+    fi
+}
 
 # ------------------------------------------------------------
 # Utility
@@ -125,12 +147,11 @@ for asset in data["assets"]:
     mkdir -p "$EXTRACT_DIR"
     unzip -q "$ZIP_PATH" -d "$EXTRACT_DIR"
 
-    for style in "${STYLES[@]}"; do
-        FONT_FILE="${plan}-${style}.ttf"
+    while IFS= read -r FONT_FILE; do
         if [[ ! -f "$EXTRACT_DIR/$plan/TTF-Unhinted/$FONT_FILE" ]]; then
             error_exit "font mancante nell'archivio $plan: $FONT_FILE"
         fi
-    done
+    done < <(plan_font_files "$plan")
 done
 
 # ------------------------------------------------------------
@@ -145,19 +166,18 @@ mkdir -p "$FONT_DIR"
 
 echo "Rimuovo vecchie versioni..."
 for plan in "${PLANS[@]}"; do
-    for style in "${STYLES[@]}"; do
-        rm -f "$FONT_DIR/${plan}-${style}.ttf"
-    done
+    while IFS= read -r FONT_FILE; do
+        rm -f "$FONT_DIR/$FONT_FILE"
+    done < <(plan_font_files "$plan")
 done
 
 for plan in "${PLANS[@]}"; do
     echo "Installo $plan..."
-    for style in "${STYLES[@]}"; do
-        FONT_FILE="${plan}-${style}.ttf"
+    while IFS= read -r FONT_FILE; do
         cp \
             "$TMP_DIR/$plan/$plan/TTF-Unhinted/$FONT_FILE" \
             "$FONT_DIR/$FONT_FILE"
-    done
+    done < <(plan_font_files "$plan")
 done
 
 # ------------------------------------------------------------
