@@ -17,12 +17,26 @@ jobs:
       - name: Checkout your repo
         uses: actions/checkout@v6
 
-      # 2. Recupera ultima release di Iosevka
+      # 2. Recupera ultima release ufficiale di Iosevka
       - name: Get latest Iosevka version
         id: iosevka
         run: |
-          VERSION=$(curl -s https://api.github.com/repos/be5invis/Iosevka/releases/latest | jq -r .tag_name)
-          echo "tag=$VERSION" >> $GITHUB_OUTPUT
+          set -euo pipefail
+
+          RESPONSE=$(curl --fail --silent --show-error --location \
+            --retry 3 \
+            --retry-delay 2 \
+            -H "Accept: application/vnd.github+json" \
+            -H "User-Agent: CodeMono-Build" \
+            https://api.github.com/repos/be5invis/Iosevka/releases/latest)
+
+          echo "Risposta API:"
+          echo "$RESPONSE" | jq '{tag_name, name, message}'
+
+          VERSION=$(echo "$RESPONSE" | jq -er '.tag_name | select(type == "string" and length > 0)')
+
+          echo "tag=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Versione Iosevka individuata: $VERSION"
 
       # 3. Verifica se la release esiste già
       - name: Check if release already exists
