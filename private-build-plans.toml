@@ -125,3 +125,109 @@ angle = 9.4
 shape = "italic"
 menu = "italic"
 css = "italic"
+
+
+# ------------------------------------
+# Build plan per CodeMono Extended
+# ------------------------------------
+[buildPlans.CodeMonoExtended]
+family = "CodeMono Extended"
+spacing = "normal"
+serifs = "sans"
+noCvSs = true
+exportGlyphNames = false
+
+  [buildPlans.CodeMonoExtended.variants]
+  inherits = "ss04"
+
+    [buildPlans.CodeMonoExtended.variants.design]
+    one = "no-base"
+    two = "straight-neck-serifless"
+    three = "two-arcs"
+    four = "closed-serifless"
+    six = "straight-bar"
+    nine = "straight-bar"
+    zero = "slashed"
+    capital-d = "more-rounded-serifless"
+    asterisk = "penta-mid"
+    ampersand = "upper-open"
+
+[buildPlans.CodeMonoExtended.weights.Regular]
+shape = 400
+menu = 400
+css = 400
+
+[buildPlans.CodeMonoExtended.weights.Bold]
+shape = 700
+menu = 700
+css = 700
+
+[buildPlans.CodeMonoExtended.widths.Extended]
+shape = 600
+menu = 7
+css = "expanded"
+
+[buildPlans.CodeMonoExtended.slopes.Upright]
+angle = 0
+shape = "upright"
+menu = "upright"
+css = "normal"
+
+[buildPlans.CodeMonoExtended.slopes.Italic]
+angle = 9.4
+shape = "italic"
+menu = "italic"
+css = "italic"
+
+
+# -----------------------------------------
+# Build plan per CodeMono Term Extended
+# -----------------------------------------
+[buildPlans.CodeMonoTermExtended]
+family = "CodeMono Term Extended"
+spacing = "term"
+serifs = "sans"
+noCvSs = true
+exportGlyphNames = false
+
+  [buildPlans.CodeMonoTermExtended.variants]
+  inherits = "ss04"
+
+    [buildPlans.CodeMonoTermExtended.variants.design]
+    one = "no-base"
+    two = "straight-neck-serifless"
+    three = "two-arcs"
+    four = "closed-serifless"
+    six = "straight-bar"
+    nine = "straight-bar"
+    zero = "slashed"
+    capital-d = "more-rounded-serifless"
+    asterisk = "penta-mid"
+    ampersand = "upper-open"
+
+[buildPlans.CodeMonoTermExtended.weights.Regular]
+shape = 400
+menu = 400
+css = 400
+
+[buildPlans.CodeMonoTermExtended.weights.Bold]
+shape = 700
+menu = 700
+css = 700
+
+[buildPlans.CodeMonoTermExtended.widths.Extended]
+shape = 600
+menu = 7
+css = "expanded"
+
+[buildPlans.CodeMonoTermExtended.slopes.Upright]
+angle = 0
+shape = "upright"
+menu = "upright"
+css = "normal"
+
+[buildPlans.CodeMonoTermExtended.slopes.Italic]
+angle = 9.4
+shape = "italic"
+menu = "italic"
+css = "italic"
